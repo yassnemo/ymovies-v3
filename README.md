@@ -9,14 +9,6 @@
   <a href="docs/CONTRIBUTING.md">Make it better</a>
 </p>
 
-<p align="center">
-  <a href="https://ymovies.yerradouani.me">
-    <picture>
-      <source media="(max-width: 600px)" srcset="docs/images/readme/live-site-mobile.svg" />
-      <img src="docs/images/readme/live-site.svg" alt="Open YMovies. Find tonight’s pick at ymovies.yerradouani.me." width="1280" />
-    </picture>
-  </a>
-</p>
 
 I built YMovies to make finding something to watch feel good, and remembering it easy. Browse movies and shows, watch trailers, explore a cast, and keep a library of favorites, watchlists and episode progress.
 

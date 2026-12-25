@@ -38,7 +38,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
     "@supabase/supabase-js": "^2.119.0",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "drizzle-orm": "^0.45.2",
     "drizzle-zod": "^0.8.3",
     "ws": "^8.23.0",

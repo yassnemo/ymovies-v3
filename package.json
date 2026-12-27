@@ -39,14 +39,14 @@
   },
   "dependencies": {
     "@huggingface/tokenizers": "0.3.0",
-    "@neondatabase/serverless": "^0.10.4",
+    "@neondatabase/serverless": "^1.2.2",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.119.0",
-    "axios": "^1.22.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "axios": "^1.23.0",
     "drizzle-orm": "^0.45.2",
     "drizzle-zod": "^0.8.3",
     "onnxruntime-web": "1.31.1",
-    "ws": "^8.23.0",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {

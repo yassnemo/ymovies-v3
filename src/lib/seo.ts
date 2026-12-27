@@ -28,6 +28,10 @@ const pages: Record<string, [string, string]> = {
     'Discover TV Shows — YMovies',
     'Find your next TV series, explore cast and trailers, and track episodes and watch progress with YMovies.'
   ],
+  '/mix': [
+    'Movie Mix — AI Movie Recommendations | YMovies',
+    'Pick two films and adjust the balance to find a story in between. Compare AI plot matching with genre matching and save your favorites.'
+  ],
   '/genres': [
     'Movie & TV Genres — YMovies',
     'Explore movies and TV shows by genre, from science fiction and animation to drama, comedy and mystery.'
@@ -185,7 +189,7 @@ export function resolveSeo(url: SeoUrl, input: unknown, status = 200) {
   }
   const person = {
     '@type': 'Person',
-    '@id': siteUrl('/about#yassine-erradouani'),
+    '@id': new URL('/#person', site.author.website).href,
     name: site.author.name,
     alternateName: site.author.handle,
     url: site.author.website,
@@ -256,11 +260,13 @@ export function resolveSeo(url: SeoUrl, input: unknown, status = 200) {
   if (path === '/')
     graph.push({
       '@type': 'WebApplication',
+      '@id': siteUrl('/#app'),
       name: site.name,
       url: siteUrl(),
       applicationCategory: 'EntertainmentApplication',
       operatingSystem: 'Web',
       creator: { '@id': person['@id'] },
+      subjectOf: { '@type': 'CreativeWork', url: site.caseStudy },
       isAccessibleForFree: true
     });
   graph.push({

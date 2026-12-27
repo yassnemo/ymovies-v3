@@ -4,4 +4,4 @@
   let { data }: PageProps = $props();
 </script>
 
-<Browse {data} />
+<Browse {data} providerId={data.provider.id} />

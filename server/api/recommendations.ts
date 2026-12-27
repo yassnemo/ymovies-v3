@@ -14,6 +14,7 @@ import {
   type PersonalizationInput
 } from '../services/recommendation-connector';
 import { RecommendationEngine } from '../services/recommendation-engine';
+import { activitySettings } from '../../src/lib/preferences';
 
 interface Movie {
   id: number;
@@ -140,9 +141,11 @@ export async function getPersonalizedRecommendations(
       return jsonWithStatus(401, { message: 'Unauthorized' });
     }
 
-    // Get user's data for recommendation engine
-    const watchHistory = await storage.getWatchHistory(userId);
     const preferences = await storage.getUserPreferences(userId);
+    const settings = activitySettings(preferences?.appSettings);
+    if (!settings.recommendations || !settings.useForRecommendations)
+      return jsonWithStatus(200, { recommendation_categories: [] });
+    const watchHistory = await storage.getWatchHistory(userId);
 
     if (await recommendationConnector.isAvailable()) {
       try {
@@ -151,7 +154,24 @@ export async function getPersonalizedRecommendations(
           .from(favoriteItems)
           .where(eq(favoriteItems.userId, userId))
           .limit(100);
-        const ratedMovies: PersonalizationInput['rated_movies'] = watchHistory
+        const explicit =
+          (
+            preferences?.appSettings as {
+              titleRatings?: Record<string, number>;
+            } | null
+          )?.titleRatings || {};
+        const ratings = new Map<number, number>(
+          Object.entries(explicit).flatMap(([key, rating]) => {
+            const id = Number(/^movie:(\d+)$/.exec(key)?.[1]);
+            return validId(id) &&
+              Number.isInteger(rating) &&
+              rating >= 1 &&
+              rating <= 5
+              ? [[id, rating]]
+              : [];
+          })
+        );
+        const legacyRatings = watchHistory
           .filter(
             (item) =>
               validId(item.movieId) &&
@@ -160,8 +180,13 @@ export async function getPersonalizedRecommendations(
               item.rating >= 0 &&
               item.rating <= 5
           )
-          .slice(0, 100)
           .map((item) => ({ id: item.movieId, rating: item.rating! }));
+        for (const { id, rating } of legacyRatings)
+          if (!ratings.has(id)) ratings.set(id, rating);
+        const ratedMovies: PersonalizationInput['rated_movies'] = Array.from(
+          ratings,
+          ([id, rating]) => ({ id, rating })
+        ).slice(0, 100);
         const ratedIds = new Set(ratedMovies.map((item) => item.id));
         for (const item of userFavorites) {
           if (

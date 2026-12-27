@@ -1,5 +1,6 @@
 <script lang="ts">
   import { providers } from '#lib/providers.ts';
+  import StoryFinder from '#lib/components/StoryFinder.svelte';
 </script>
 
 <main id="main" class="page-container discovery-hub">
@@ -8,9 +9,9 @@
   </nav>
   <h1 class="page-title">Start with your service.</h1>
   <p class="hub-intro">
-    Browse movie and TV catalogs from a provider you already use. Catalog
-    availability is based on the United States and can vary by country.
+    Find a film in your country or browse the US movie and TV catalogs below.
   </p>
+  <StoryFinder mode="stream" expanded />
   <div class="provider-directory">
     {#each providers as provider}<article>
         <img src={provider.logo} alt="" width="64" height="64" loading="lazy" />

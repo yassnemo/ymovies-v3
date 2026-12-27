@@ -72,10 +72,19 @@ test('TV provider catalogs have their own canonical and author identity is conne
   const person = profile.find((entity) => entity['@type'] === 'Person');
   assert.equal(person?.name, 'Yassine Erradouani');
   assert.equal(person?.url, 'https://yerradouani.me');
+  assert.equal(person?.['@id'], 'https://yerradouani.me/#person');
   assert.deepEqual(
     profile.find((entity) => entity['@type'] === 'ProfilePage')?.mainEntity,
     { '@id': person?.['@id'] }
   );
+  const app = resolveSeo(new URL(site.origin), {}).structuredData[
+    '@graph'
+  ].find((entity) => entity['@type'] === 'WebApplication');
+  assert.equal(app?.['@id'], site.origin + '/#app');
+  assert.deepEqual(app?.subjectOf, {
+    '@type': 'CreativeWork',
+    url: 'https://yerradouani.me/projects/ymovies'
+  });
 });
 
 test('title schema uses real catalog data and never invents ratings', () => {

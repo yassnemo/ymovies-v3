@@ -12,6 +12,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import node from '@sveltejs/adapter-node';
 import vercel from '@sveltejs/adapter-vercel';
+import cloudflare from '@sveltejs/adapter-cloudflare';
 
 export default defineConfig(({ mode }) => {
   // Database/recommendation services consume server-only process.env.
@@ -22,10 +23,17 @@ export default defineConfig(({ mode }) => {
   // Vite owns NODE_ENV; an old deployment .env must not switch dev into production.
   if (mode === 'development') process.env.VITE_USER_NODE_ENV = 'development';
   else delete process.env.VITE_USER_NODE_ENV;
+
+  const adapter =
+    mode === 'cloudflare'
+      ? cloudflare()
+      : process.env.VERCEL
+        ? vercel()
+        : node();
   return {
     plugins: [
       sveltekit({
-        adapter: process.env.VERCEL ? vercel() : node(),
+        adapter,
         preprocess: vitePreprocess(),
         csp: {
           mode: 'auto',

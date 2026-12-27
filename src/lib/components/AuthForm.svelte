@@ -1,11 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import type { AuthLinkResult } from '#lib/auth.ts';
   import { useApp } from '#lib/state.ts';
   import { safeNext } from '#lib/preferences.ts';
-  let { mode }: { mode: 'signin' | 'signup' | 'reset' | 'confirm' | 'verify' } =
-    $props();
+  let {
+    mode,
+    link
+  }: {
+    mode: 'signin' | 'signup' | 'reset' | 'confirm' | 'verify';
+    link?: AuthLinkResult;
+  } = $props();
   const app = useApp();
   const { session, ready } = app;
   let email = $state('');
@@ -16,6 +21,7 @@
   let busy = $state(false);
   let problem = $state('');
   let message = $state('');
+  let errorMessage = $derived(problem || (!message && link?.problem) || '');
   const titles = {
     signin: 'Welcome back',
     signup: 'Make room for great stories',
@@ -25,32 +31,8 @@
   };
   let title = $derived(titles[mode]);
   const callback = () => `${location.origin}/auth/callback`;
-  onMount(() => {
-    if (!['confirm', 'verify'].includes(mode)) return;
-    const code = page.url.searchParams.get('code');
-    const tokenHash = page.url.searchParams.get('token_hash');
-    if (!code && !tokenHash) return;
-    busy = true;
-    void (async () => {
-      try {
-        const auth = app.auth();
-        const result = code
-          ? await auth.exchangeCodeForSession(code)
-          : await auth.verifyOtp({
-              token_hash: tokenHash!,
-              type: mode === 'confirm' ? 'recovery' : 'email'
-            });
-        if (result.error) throw result.error;
-        history.replaceState(null, '', location.pathname);
-      } catch (error) {
-        problem =
-          error instanceof Error
-            ? error.message
-            : 'This link could not be verified.';
-      } finally {
-        busy = false;
-      }
-    })();
+  $effect(() => {
+    if (link?.retryLegacyVerifier) app.retryLegacyAuth(page.url.href);
   });
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -150,12 +132,12 @@
             ? 'Follow the confirmation link in your email to activate your account.'
             : 'We’ll help you get back to your movies.'}
     </p>
-    {#if problem}<p
+    {#if errorMessage}<p
         class="error-message"
         role="alert"
         style="margin-bottom:18px"
       >
-        {problem}
+        {errorMessage}
       </p>{/if}{#if message}<p
         class="success-message"
         role="status"
@@ -163,7 +145,7 @@
       >
         {message}
       </p>{/if}
-    {#if mode === 'verify' && $session?.user.email_confirmed_at}<p
+    {#if mode === 'verify' && !errorMessage && $session?.user.email_confirmed_at}<p
         class="success-message"
       >
         Your email is verified.
@@ -171,12 +153,11 @@
       <a class="button primary" href="/home" style="margin-top:20px"
         >Continue to YMovies</a
       >
-    {:else if mode === 'confirm' && $ready && !$session}<p
-        class="error-message"
-      >
-        Open the password reset link from your email before choosing a new
-        password.
-      </p>
+    {:else if mode === 'confirm' && (link?.problem || ($ready && !$session))}
+      {#if !errorMessage}<p class="error-message">
+          Open the password reset link from your email before choosing a new
+          password.
+        </p>{/if}
       <a class="button secondary" href="/reset-password" style="margin-top:20px"
         >Request a new link</a
       >

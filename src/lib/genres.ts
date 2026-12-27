@@ -36,6 +36,38 @@ export const tvGenres = [
   [10768, 'War & Politics'],
   [37, 'Western']
 ] as const;
+
+const tvGenreEquivalents = new Map([
+  [10759, [28, 12]],
+  [10765, [878, 14]],
+  [10768, [10752]]
+]);
+const mixedGenreLabels: Record<number, string> = {
+  28: 'Action (TV: Action & Adventure)',
+  12: 'Adventure (TV: Action & Adventure)',
+  14: 'Fantasy (TV: Sci-Fi & Fantasy)',
+  878: 'Sci-Fi (TV: Sci-Fi & Fantasy)',
+  10752: 'War (TV: War & Politics)'
+};
+
+export const mixedSearchGenres = [
+  ...movieGenres.map(
+    ([id, name]) => [id, mixedGenreLabels[id] || name] as const
+  ),
+  ...tvGenres.filter(
+    ([id]) => !movieGenres.some(([movieId]) => Number(id) === movieId)
+  )
+];
+
+export function searchGenreIds(type: 'movie' | 'tv', id: number): number[] {
+  const genres = type === 'movie' ? movieGenres : tvGenres;
+  if (genres.some(([genre]) => genre === id)) return [id];
+  if (type === 'movie') return tvGenreEquivalents.get(id) || [];
+  const tvGenre = [...tvGenreEquivalents].find(([, movies]) =>
+    movies.includes(id)
+  );
+  return tvGenre ? [tvGenre[0]] : [];
+}
 export const genreSlug = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 export const genreHref = (type: string, name: string) =>

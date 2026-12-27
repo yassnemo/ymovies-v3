@@ -5,7 +5,12 @@
   import { mediaKey } from '#lib/types/media.ts';
   import MediaCard from './MediaCard.svelte';
   import Hero from './Hero.svelte';
-  let { data }: { data: Awaited<ReturnType<typeof browseCatalog>> } = $props();
+  import StoryFinder from './StoryFinder.svelte';
+  let {
+    data,
+    providerId
+  }: { data: Awaited<ReturnType<typeof browseCatalog>>; providerId?: number } =
+    $props();
   const labels: Record<string, string> = {
     trending: 'Trending',
     popular: 'Popular',
@@ -39,6 +44,9 @@
     >
   </nav>
   <h1 class="page-title">{data.title}</h1>
+  {#if providerId}
+    {#key providerId}<StoryFinder mode="stream" provider={providerId} />{/key}
+  {/if}
   <nav class="tabs" aria-label="Catalog categories">
     {#each categories as category}<a
         class:active={data.category === category}
@@ -48,8 +56,12 @@
   </nav>
   <form class="filter-bar" method="GET">
     <input type="hidden" name="type" value={data.type} />
-    <input type="hidden" name="category" value={data.category} /><label
-      >Genre<select name="genre" value={String(data.selectedGenre || '')}
+    {#if page.url.searchParams.has('category')}<input
+        type="hidden"
+        name="category"
+        value={data.category}
+      />{/if}<label
+      >Genre<select name="genre" value={data.selectedGenre || ''}
         ><option value="">All genres</option
         >{#each data.type === 'movie' ? movieGenres : tvGenres as [id, name]}<option
             value={id}>{name}</option
@@ -66,9 +78,9 @@
       /></label
     ><label
       >Sort by<select name="sort" value={data.sort}
-        ><option value="popularity.desc">Most popular</option><option
-          value="vote_average.desc">Highest rated</option
-        ><option
+        ><option value="">Recommended</option><option value="popularity.desc"
+          >Most popular</option
+        ><option value="vote_average.desc">Highest rated</option><option
           value={data.type === 'movie'
             ? 'primary_release_date.desc'
             : 'first_air_date.desc'}>Newest first</option
@@ -78,6 +90,9 @@
       class="muted">{data.totalResults.toLocaleString()} titles</span
     >
   </form>
+  {#if data.scanLimit}<p class="muted">
+      Filtered results cover the first {data.scanLimit} pages of this category.
+    </p>{/if}
   {#if data.unavailable}<div class="empty-state" role="status">
       <h2>The catalog is temporarily unavailable</h2>
       <p>Please try again in a moment.</p>

@@ -3,6 +3,10 @@ declare global {
     gtag?: (...args: unknown[]) => void;
     dataLayer?: unknown[];
   }
-  namespace App {}
+  namespace App {
+    interface Locals {
+      holiday: import('#lib/holidays.ts').HolidayState;
+    }
+  }
 }
 export {};

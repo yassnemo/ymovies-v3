@@ -54,35 +54,51 @@
       gl.uniform3fv(gl.getUniformLocation(program, 'uColor' + index), color)
     );
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame = 0;
+    let frame: number | null = null;
     let last = 0;
+    let appReducedMotion = false;
     const origin = performance.now();
+    function draw(seconds: number) {
+      gl!.uniform1f(time, seconds);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 6);
+    }
     function resize() {
-      if (!canvas) return;
       const ratio = Math.min(devicePixelRatio, 1.25);
       canvas.width = Math.round(innerWidth * ratio);
       canvas.height = Math.round(innerHeight * ratio);
       gl!.viewport(0, 0, canvas.width, canvas.height);
       gl!.uniform2f(resolution, canvas.width, canvas.height);
+      updateMotion();
     }
-    function draw(now: number) {
-      frame = requestAnimationFrame(draw);
-      if (document.hidden || now - last < 40) return;
+    function animate(now: number) {
+      frame = requestAnimationFrame(animate);
+      if (now - last < 40) return;
       last = now;
-      gl!.uniform1f(
-        time,
-        motion.matches || $preferences.appSettings.reduceMotion
-          ? 0
-          : (now - origin) * 0.001
-      );
-      gl!.drawArrays(gl!.TRIANGLES, 0, 6);
+      draw((now - origin) * 0.001);
+    }
+    function updateMotion() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      if (document.hidden) return;
+      if (motion.matches || appReducedMotion) draw(0);
+      else frame = requestAnimationFrame(animate);
     }
     resize();
-    frame = requestAnimationFrame(draw);
+    const unsubscribe = preferences.subscribe(({ appSettings }) => {
+      const reduceMotion = Boolean(appSettings.reduceMotion);
+      if (reduceMotion === appReducedMotion) return;
+      appReducedMotion = reduceMotion;
+      updateMotion();
+    });
     window.addEventListener('resize', resize);
+    motion.addEventListener('change', updateMotion);
+    document.addEventListener('visibilitychange', updateMotion);
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame !== null) cancelAnimationFrame(frame);
+      unsubscribe();
       window.removeEventListener('resize', resize);
+      motion.removeEventListener('change', updateMotion);
+      document.removeEventListener('visibilitychange', updateMotion);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vert);

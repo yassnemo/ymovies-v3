@@ -6,11 +6,13 @@
   let {
     title,
     items,
+    id,
     href,
     ranked = false
   }: {
     title: string;
     items: Media[];
+    id?: string;
     href?: string;
     ranked?: boolean;
   } = $props();
@@ -31,7 +33,7 @@
   });
 </script>
 
-{#if items.length}<section class="ym-row media-section" class:ranked>
+{#if items.length}<section {id} class="ym-row media-section" class:ranked>
     {#if title}<div class="section-heading">
         {#if href}<h2>
             <a {href}>{title}<Icon name="right" size={18} /></a>
@@ -49,6 +51,8 @@
       <div class="media-rail" bind:this={rail} onscroll={update}>
         {#each items as item, index (mediaKey(item))}{#if ranked}<div
               class="ranked-item"
+              role="group"
+              aria-label={'Rank ' + (index + 1) + ' of ' + items.length}
             >
               <span class="ranking-number" aria-hidden="true">{index + 1}</span
               ><MediaCard {item} />

@@ -64,7 +64,7 @@ const server = await createServer({
           return `
         import { TMDBService as Original } from ${JSON.stringify(tmdb + '?performance-original')};
         import { catalogFixture } from ${JSON.stringify(fixture)};
-        export { TMDBServiceError, normalizeTMDBParams, createTMDBCacheKey } from ${JSON.stringify(tmdb + '?performance-original')};
+        export { TMDBServiceError, normalizeTMDBParams, createTMDBCacheKey, withTMDBRequest } from ${JSON.stringify(tmdb + '?performance-original')};
         let sharedService;
         export class TMDBService extends Original {
           constructor(credential, options = {}) {

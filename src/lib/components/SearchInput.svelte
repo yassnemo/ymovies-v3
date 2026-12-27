@@ -19,8 +19,8 @@
     const text = query.trim();
     const controller = new AbortController();
     selected = -1;
+    suggestions = [];
     if (text.length < 2 || text === value) {
-      suggestions = [];
       return;
     }
     const timer = setTimeout(() => {
@@ -60,7 +60,7 @@
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      selected = (selected - 1 + suggestions.length) % suggestions.length;
+      selected = selected <= 0 ? suggestions.length - 1 : selected - 1;
     }
     if (event.key === 'Enter' && selected >= 0) {
       event.preventDefault();

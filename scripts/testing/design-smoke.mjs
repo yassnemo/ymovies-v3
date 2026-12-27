@@ -12,17 +12,42 @@ async function visit(browser, path = '', settle = 800) {
   await browser.navigate(base + path, settle);
   await browser.until("document.documentElement.dataset.appReady === 'true'");
 }
+async function checkTopTen(browser) {
+  const metrics = await browser.evaluate(`document.fonts.ready.then(() => {
+    const rail = document.querySelector('.ranked .media-rail');
+    const pairs = Array.from(rail.querySelectorAll('.ranked-item'));
+    return {
+      count: pairs.length,
+      overflow: rail.scrollHeight - rail.clientHeight,
+      hidden: pairs.flatMap((item, i) => {
+        const number = item.querySelector('.ranking-number').getBoundingClientRect();
+        const poster = item.querySelector('.poster').getBoundingClientRect();
+        return number.width && number.right <= poster.left &&
+          number.top >= poster.top && number.bottom <= poster.bottom &&
+          poster.right - number.left <= rail.clientWidth ? [] : [i + 1];
+      })
+    };
+  })`);
+  assert.equal(metrics.count, 10);
+  assert.equal(metrics.overflow, 0, 'ranked posters only scroll horizontally');
+  assert.deepEqual(metrics.hidden, [], 'each rank fits alongside its poster');
+}
 const desktop = await openBrowser();
 try {
   await visit(desktop, '', 1400);
   await desktop.until(
     "document.querySelector('.ym-hero-title img')?.complete && document.querySelector('.ym-hero-image')?.naturalWidth > 0"
   );
+  await desktop.evaluate('document.fonts.ready.then(() => true)');
+  await checkTopTen(desktop);
   const stop = await desktop.record(output + '/desktop-frames');
   await desktop.screenshot(output + '/desktop-home.png');
-  const geometry = await desktop.evaluate(
-    `({nav:document.querySelector('.ym-desktop-nav').getBoundingClientRect().toJSON(),hero:document.querySelector('.ym-hero').getBoundingClientRect().toJSON(),overflow:document.documentElement.scrollWidth>innerWidth})`
-  );
+  const geometry = await desktop.evaluate(`({
+    nav: document.querySelector('.ym-desktop-nav').getBoundingClientRect().toJSON(),
+    brand: document.querySelector('.ym-brand').getBoundingClientRect().toJSON(),
+    hero: document.querySelector('.ym-hero').getBoundingClientRect().toJSON(),
+    overflow: document.documentElement.scrollWidth > innerWidth
+  })`);
   assert.equal(geometry.hero.height, 790);
   assert.ok(Math.abs(geometry.nav.width - 517.3125) < 3);
   assert.equal(geometry.overflow, false);
@@ -72,9 +97,23 @@ try {
   await desktop.delay(850);
   assert.equal(
     await desktop.evaluate(
-      "document.querySelector('.ym-navigation').classList.contains('condensed')"
+      "document.querySelector('.ym-navigation').classList.contains('scrolled')"
     ),
     true
+  );
+  const scrolled = await desktop.evaluate(`({
+    nav: document.querySelector('.ym-desktop-nav').getBoundingClientRect().toJSON(),
+    brand: document.querySelector('.ym-brand').getBoundingClientRect().toJSON()
+  })`);
+  assert.deepEqual(
+    scrolled.nav,
+    geometry.nav,
+    'scroll keeps the desktop nav in place'
+  );
+  assert.deepEqual(
+    scrolled.brand,
+    geometry.brand,
+    'scroll keeps the desktop logo in place'
   );
   assert.equal(
     await desktop.evaluate(
@@ -111,7 +150,7 @@ try {
   );
   results.push({
     check:
-      'desktop hover preview remains usable, row gutter, arrows, condensed navigation'
+      'desktop hover preview remains usable, row gutter, arrows, and stable navigation on scroll'
   });
 
   await desktop.evaluate(
@@ -199,6 +238,7 @@ try {
 const mobile = await openBrowser({ width: 390, height: 844, mobile: true });
 try {
   await visit(mobile, '', 1400);
+  await checkTopTen(mobile);
   await mobile.until(
     "document.querySelector('.ym-hero-image')?.naturalWidth > 0"
   );
@@ -208,6 +248,9 @@ try {
   await mobile.screenshot(output + '/mobile-hero-next.png');
   const nav = await mobile.evaluate(
     "document.querySelector('.ym-mobile-nav').getBoundingClientRect().toJSON()"
+  );
+  const mobileBrand = await mobile.evaluate(
+    "document.querySelector('.ym-brand').getBoundingClientRect().toJSON()"
   );
   assert.ok(nav.width < 390 && nav.width >= 280);
   assert.ok(Math.abs(nav.bottom - (844 - 16)) < 1);
@@ -219,6 +262,13 @@ try {
       "document.querySelector('.ym-mobile-nav').getBoundingClientRect().bottom"
     ),
     nav.bottom
+  );
+  assert.deepEqual(
+    await mobile.evaluate(
+      "document.querySelector('.ym-brand').getBoundingClientRect().toJSON()"
+    ),
+    mobileBrand,
+    'scroll keeps the mobile logo in place'
   );
   await mobile.evaluate(
     "document.querySelector('.ym-mobile-nav button[aria-label=Settings]').click()"
@@ -248,6 +298,7 @@ try {
       mobile: true
     });
     await visit(mobile, '', 500);
+    await checkTopTen(mobile);
     assert.equal(
       await mobile.evaluate(
         'document.documentElement.scrollWidth > innerWidth'

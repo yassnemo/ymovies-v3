@@ -1,23 +1,31 @@
 <script lang="ts">
   import { useApp } from '#lib/state.ts';
+  import { activitySettings, titleRating } from '#lib/preferences.ts';
   import {
     mediaKey,
     mediaTitle,
     mediaYear,
     imageUrl,
-    type Detail,
+    backdropSource,
+    type CatalogDetail,
     type MediaType,
+    type Review,
     type Video
   } from '#lib/types/media.ts';
   import Icon from './Icon.svelte';
   import MediaRow from './MediaRow.svelte';
+  import StoryFinder from './StoryFinder.svelte';
   import Episodes from './Episodes.svelte';
   import Providers from './Providers.svelte';
   import { genreHref } from '#lib/genres.ts';
-  let { data }: { data: { item: Detail; type: MediaType } } = $props();
+  let { data }: { data: { item: CatalogDetail; type: MediaType } } = $props();
   const app = useApp();
   const { preferences } = app;
   let item = $derived(data.item);
+  let canRecord = $derived(
+    activitySettings($preferences.appSettings).watchHistory
+  );
+  let ratingValue = $derived(titleRating($preferences, item) ?? 0);
   let saved = $derived(
     $preferences.watchlist.some((value) => mediaKey(value) === mediaKey(item))
   );
@@ -31,11 +39,8 @@
       (value) => mediaKey(value) === mediaKey(item)
     )
   );
-  let videos = $derived(
-    (item.videos?.results || []).filter(
-      (video) => video.site === 'YouTube' && /^[a-zA-Z0-9_-]+$/.test(video.key)
-    )
-  );
+  let savedProgress = $derived(history?.watchData?.watchProgress || 0);
+  let videos = $derived(item.videos?.results || []);
   let selectedVideo = $state<Video | null>(null);
   let dialog: HTMLDialogElement;
   let tab = $state('cast');
@@ -43,13 +48,10 @@
   let progress = $state(0);
   let expandedReviews = $state<string[]>([]);
   let expandedOverview = $state(false);
-  let directors = $derived(
-    (item.credits?.crew || [])
-      .filter((person) => person.job === 'Director' || person.job === 'Creator')
-      .map((person) => person.name)
-      .filter((name, index, names) => names.indexOf(name) === index)
-      .slice(0, 3)
-  );
+  let reviews = $state<Review[] | null>(null);
+  let reviewError = $state(false);
+  let reviewRetry = $state(0);
+  let directors = $derived(item.directors);
   let language = $derived(
     item.original_language
       ? new Intl.DisplayNames(['en'], { type: 'language' }).of(
@@ -58,39 +60,65 @@
       : null
   );
   $effect(() => {
-    item.id;
     tab = 'cast';
     collection = '';
     expandedOverview = false;
+    expandedReviews = [];
+    reviews = null;
+    reviewError = false;
     document.body.style.setProperty(
       '--ambient-image',
       'url("' + imageUrl(item.backdrop_path || item.poster_path, 'w300') + '")'
     );
   });
   $effect(() => {
-    progress = history?.watchData?.watchProgress || 0;
+    if (tab !== 'reviews' || reviews) return;
+    reviewRetry;
+    const controller = new AbortController();
+    reviewError = false;
+    fetch(`/api/tmdb/${data.type}/${item.id}/reviews`, {
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not load reviews');
+        const result: { results?: Review[] } = await response.json();
+        if (!controller.signal.aborted) reviews = result.results || [];
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) reviewError = true;
+      });
+    return () => controller.abort();
+  });
+  $effect(() => {
+    item.id;
+    data.type;
+    progress = savedProgress;
   });
   function play(video: Video) {
     selectedVideo = video;
     dialog.showModal();
   }
   async function addCollection() {
-    const value = $preferences.collections.find(
-      (entry) => entry.id === collection
-    );
-    if (!value) return;
-    if (value.items.some((entry) => mediaKey(entry) === mediaKey(item))) {
-      app.tell('This title is already in the collection.');
-      return;
-    }
-    await app.update({
-      collections: $preferences.collections.map((entry) =>
-        entry.id === collection
-          ? { ...entry, items: [...entry.items, item] }
-          : entry
-      )
+    const id = collection;
+    const entry = item;
+    let name: string | undefined;
+    await app.update(({ collections }) => {
+      const value = collections.find((collection) => collection.id === id);
+      if (!value) return;
+      if (value.items.some((saved) => mediaKey(saved) === mediaKey(entry))) {
+        app.tell('This title is already in the collection.');
+        return;
+      }
+      name = value.name;
+      return {
+        collections: collections.map((collection) =>
+          collection.id === id
+            ? { ...collection, items: [...collection.items, entry] }
+            : collection
+        )
+      };
     });
-    app.tell(`Added to ${value.name}.`);
+    if (name) app.tell(`Added to ${name}.`);
   }
 </script>
 
@@ -105,18 +133,11 @@
     ></div>
     <img
       class="hero-backdrop"
-      src={imageUrl(item.backdrop_path || item.poster_path, 'w1280')}
+      {...backdropSource(item, 780)}
       alt=""
       fetchpriority="high"
     />
     <div class="hero-shade"></div>
-    <img
-      class="detail-poster"
-      src={imageUrl(item.poster_path, 'w342')}
-      alt={`${mediaTitle(item)} poster`}
-      width="200"
-      height="300"
-    />
     <div class="detail-copy">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
         <a href="/">Home</a><span aria-hidden="true">/</span><a
@@ -187,6 +208,7 @@
           title={history?.watchData?.completed
             ? 'Mark unwatched'
             : 'Mark watched'}
+          disabled={!canRecord}
           onclick={() =>
             app.watch(item, history?.watchData?.completed ? 0 : 100)}
           ><Icon name="check" />{history?.watchData?.completed
@@ -218,6 +240,7 @@
       </aside>{/if}
   </section>
   <div class="page-container" style="padding-top:24px">
+    {#key mediaKey(item)}<StoryFinder mode="similar" seed={item} />{/key}
     <div class="two-columns">
       <section class="panel">
         <h2>Your watch progress</h2>
@@ -231,27 +254,28 @@
               min="0"
               max="100"
               step="5"
+              disabled={!canRecord}
               bind:value={progress}
             /></label
           ><button
             class="button secondary small"
+            disabled={!canRecord}
             onclick={() => app.watch(item, progress)}>Save progress</button
           >
         </div>
+        {#if !canRecord}<p class="muted">
+            Turn on Save watch history in <a href="/settings#activity"
+              >Settings</a
+            > to record progress.
+          </p>{/if}
         <div class="actions" role="group" aria-label="Rate this title">
           {#each [1, 2, 3, 4, 5] as rating}<button
               class="icon-button"
-              style={rating <= (history?.watchData?.rating || 0)
-                ? 'color:#f5c861'
-                : ''}
+              style={rating <= ratingValue ? 'color:#f5c861' : ''}
               aria-label={`Rate ${rating} out of 5 stars`}
-              aria-pressed={history?.watchData?.rating === rating}
-              onclick={() =>
-                app.watch(
-                  item,
-                  history?.watchData?.watchProgress || 100,
-                  rating
-                )}><Icon name="star" /></button
+              aria-pressed={ratingValue === rating}
+              onclick={() => app.rate(item, rating)}
+              ><Icon name="star" /></button
             >{/each}
         </div>
         {#if $preferences.collections.length}<div class="filter-bar">
@@ -284,9 +308,7 @@
     <section style="min-height:180px;margin-bottom:50px">
       {#if tab === 'cast'}<div class="section-heading"><h2>Cast</h2></div>
         <div class="cast-rail">
-          {#each item.credits?.cast?.slice(0, 20) || [] as person}<div
-              class="cast-person"
-            >
+          {#each item.credits?.cast || [] as person}<div class="cast-person">
               <img
                 src={imageUrl(person.profile_path, 'w185')}
                 alt={person.name}
@@ -297,9 +319,7 @@
             </p>{/each}
         </div>
         <div class="chip-list">
-          {#each (item.credits?.crew || [])
-            .filter( (person) => ['Director', 'Creator', 'Screenplay', 'Executive Producer'].includes(person.job || '') )
-            .slice(0, 8) as person}<span class="chip"
+          {#each item.credits?.crew || [] as person}<span class="chip"
               >{person.name} · {person.job}</span
             >{/each}
         </div>
@@ -307,29 +327,37 @@
           id={item.id}
           seasons={item.seasons || []}
         />
-      {:else if tab === 'reviews'}{#each item.reviews?.results || [] as review}<article
-            class="review"
+      {:else if tab === 'reviews'}
+        {#if reviewError}
+          <p class="muted" role="status">Could not load reviews.</p>
+          <button class="button secondary small" onclick={() => reviewRetry++}
+            >Try again</button
           >
-            <h3>{review.author}</h3>
-            <p>
-              {expandedReviews.includes(review.id)
-                ? review.content
-                : review.content.slice(0, 600)}{review.content.length > 600 &&
-              !expandedReviews.includes(review.id)
-                ? '…'
-                : ''}
-            </p>
-            {#if review.content.length > 600}<button
-                class="button secondary small"
-                onclick={() =>
-                  (expandedReviews = expandedReviews.includes(review.id)
-                    ? expandedReviews.filter((id) => id !== review.id)
-                    : [...expandedReviews, review.id])}
-                >{expandedReviews.includes(review.id)
-                  ? 'Read less'
-                  : 'Read more'}</button
-              >{/if}
-          </article>{:else}<p class="muted">No reviews yet.</p>{/each}
+        {:else if !reviews}
+          <p class="muted" role="status">Loading reviews…</p>
+        {:else}
+          {#each reviews as review}<article class="review">
+              <h3>{review.author}</h3>
+              <p>
+                {expandedReviews.includes(review.id)
+                  ? review.content
+                  : review.content.slice(0, 600)}{review.content.length > 600 &&
+                !expandedReviews.includes(review.id)
+                  ? '…'
+                  : ''}
+              </p>
+              {#if review.content.length > 600}<button
+                  class="button secondary small"
+                  onclick={() =>
+                    (expandedReviews = expandedReviews.includes(review.id)
+                      ? expandedReviews.filter((id) => id !== review.id)
+                      : [...expandedReviews, review.id])}
+                  >{expandedReviews.includes(review.id)
+                    ? 'Read less'
+                    : 'Read more'}</button
+                >{/if}
+            </article>{:else}<p class="muted">No reviews yet.</p>{/each}
+        {/if}
       {:else}<div class="video-grid">
           {#each videos as video}<button onclick={() => play(video)}
               ><img
@@ -341,13 +369,7 @@
             >{:else}<p class="muted">No videos available.</p>{/each}
         </div>{/if}
     </section>
-    <MediaRow
-      title="More like this"
-      items={(item.recommendations?.results?.length
-        ? item.recommendations.results
-        : item.similar?.results || []
-      ).map((value) => ({ ...value, media_type: data.type }))}
-    />
+    <MediaRow title="More like this" items={item.related} />
   </div>
 </main>
 <dialog

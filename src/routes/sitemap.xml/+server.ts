@@ -18,6 +18,7 @@ export async function GET() {
     '/',
     '/about',
     '/movies',
+    '/mix',
     '/tv',
     '/genres',
     '/providers',

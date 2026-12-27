@@ -78,9 +78,10 @@
     <h2>3. Browser storage</h2>
     <p>
       YMovies uses local browser storage for guest libraries, appearance
-      choices, and a device copy of signed-in preferences. Supabase also uses
-      browser storage to maintain your sign-in session. This lets your account
-      and library work across visits.
+      choices, and a device copy of signed-in preferences. If you turn holiday
+      themes off, a cookie remembers that choice so pages load without them.
+      Supabase uses cookies to complete sign-in and maintain your session across
+      visits.
     </p>
     <p>
       Clearing site data can remove your guest library and sign you out. It does

@@ -5,6 +5,7 @@ export const site = {
     'Find movies and TV shows, explore cast and trailers, and keep a watchlist that remembers where you left off.',
   image: '/og-image.jpg',
   repository: 'https://github.com/yassnemo/ymovies-v3',
+  caseStudy: 'https://yerradouani.me/projects/ymovies',
   author: {
     name: 'Yassine Erradouani',
     handle: 'yassnemo',

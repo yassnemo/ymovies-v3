@@ -16,11 +16,9 @@
       target="_blank"
       rel="noreferrer">Data from TMDB</a
     ><a href={site.repository} target="_blank" rel="noreferrer">Source code</a
-    ><a href="/about">Built by Yassine Erradouani</a><a
-      href={site.author.website}
-      target="_blank"
-      rel="me noreferrer">yerradouani.me</a
-    >
+    ><a href={site.author.website} target="_blank" rel="me noreferrer"
+      >Built by Yassine Erradouani</a
+    ><a href={site.caseStudy}>How YMovies was built</a>
   </nav>
   <small
     >This product uses the TMDB API but is not endorsed or certified by TMDB.</small

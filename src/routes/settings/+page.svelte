@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { useApp } from '#lib/state.ts';
+  import { activitySettings } from '#lib/preferences.ts';
   import Icon from '#lib/components/Icon.svelte';
   const app = useApp();
   const { session, preferences, ready, syncing } = app;
@@ -37,12 +38,6 @@
     firstName = $session?.user.user_metadata.first_name || '';
     lastName = $session?.user.user_metadata.last_name || '';
   });
-  const defaults: Record<string, boolean> = {
-    recommendations: true,
-    newReleases: true,
-    watchHistory: true,
-    useForRecommendations: true
-  };
   const options = [
     [
       'recommendations',
@@ -58,21 +53,18 @@
     [
       'useForRecommendations',
       'Use my activity for recommendations',
-      'Let your watch history help shape your suggestions.'
+      'Let your favorites and watch history help shape your suggestions.'
     ]
-  ];
-  let notifications = $derived({
-    ...defaults,
-    ...(($preferences.appSettings.notifications as Record<string, boolean>) ||
-      {})
-  });
-  function toggle(key: string) {
-    void app.update({
+  ] as const;
+  let notifications = $derived(activitySettings($preferences.appSettings));
+  function toggle(key: keyof typeof notifications) {
+    const value = !notifications[key];
+    void app.update(({ appSettings }) => ({
       appSettings: {
-        ...$preferences.appSettings,
-        notifications: { ...notifications, [key]: !notifications[key] }
+        ...appSettings,
+        notifications: { ...activitySettings(appSettings), [key]: value }
       }
-    });
+    }));
   }
   async function saveProfile(event: SubmitEvent) {
     event.preventDefault();
@@ -133,9 +125,9 @@
       void app.update({ watchHistory: [] });
   }
   function appearance(key: string, value: unknown) {
-    void app.update({
-      appSettings: { ...$preferences.appSettings, [key]: value }
-    });
+    void app.update(({ appSettings }) => ({
+      appSettings: { ...appSettings, [key]: value }
+    }));
   }
 </script>
 
@@ -266,6 +258,20 @@
           checked={$preferences.appSettings.showLogos !== false}
           onchange={(event) =>
             appearance('showLogos', event.currentTarget.checked)}
+        /></label
+      >
+      <label class="toggle-row" style="flex-direction:row"
+        ><div>
+          Holiday Themes<span
+            >Decorate the site for Christmas, New Year, Halloween, Ramadan and
+            Eid.</span
+          >
+        </div>
+        <input
+          type="checkbox"
+          checked={$preferences.appSettings.holidayThemes !== false}
+          onchange={(event) =>
+            appearance('holidayThemes', event.currentTarget.checked)}
         /></label
       >
     </section>

@@ -8,6 +8,7 @@ build/
 dist/
 *.tsbuildinfo
 .vercel/
+.wrangler/
 .netlify/
 .cache/
 .temp/
@@ -19,6 +20,7 @@ tests/performance/results/*
 # Local configuration and credentials
 .env*
 !.env.example
+.dev.vars*
 static/env.js
 *service-account*.json
 *google-credentials*.json

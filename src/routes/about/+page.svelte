@@ -36,9 +36,8 @@
     </p>
     <div class="actions">
       <a href={site.repository} class="button secondary">Read the source</a><a
-        href={site.author.website}
-        class="button secondary"
-        rel="me">More of my work</a
+        href={site.caseStudy}
+        class="button secondary">Read the YMovies case study</a
       >
     </div>
   </section>

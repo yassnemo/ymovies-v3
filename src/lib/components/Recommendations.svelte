@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useApp } from '#lib/state.ts';
+  import { activitySettings } from '#lib/preferences.ts';
   import {
     mediaTitle,
     mediaType,
@@ -11,55 +12,59 @@
   const { preferences, session, ready } = app;
   let sections = $state<CatalogSection[]>([]);
   let similar = $state<Media[]>([]);
-  let favorite = $derived($preferences.favoriteMovies[0]);
+  let personal = $derived(
+    activitySettings($preferences.appSettings).recommendations
+  );
+  let useActivity = $derived(
+    activitySettings($preferences.appSettings).useForRecommendations
+  );
+  let favorite = $derived(
+    useActivity ? $preferences.favoriteMovies[0] : undefined
+  );
+  let genreQuery = $derived($preferences.likedGenres.join(','));
   $effect(() => {
     const user = $session?.user.id;
-    let cancelled = false;
     sections = [];
-    if (user)
-      app
-        .api<{
-          recommendation_categories?: { category: string; movies: Media[] }[];
-        }>('/api/recommendations/personalized')
-        .then((data) => {
-          if (!cancelled)
-            sections = (data.recommendation_categories || []).map((value) => ({
-              title: value.category,
-              items: value.movies
-            }));
-        })
-        .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    if (!$ready || !personal || !useActivity || !user) return;
+    const controller = new AbortController();
+    app
+      .api<{
+        recommendation_categories?: { category: string; movies: Media[] }[];
+      }>('/api/recommendations/personalized', { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted)
+          sections = (data.recommendation_categories || []).map((value) => ({
+            title: value.category,
+            items: value.movies
+          }));
+      })
+      .catch(() => {});
+    return () => controller.abort();
   });
   $effect(() => {
     const item = favorite;
-    const genres = $preferences.likedGenres;
-    let cancelled = false;
+    const genres = genreQuery;
     similar = [];
-    if ($ready && (item || genres.length)) {
-      const type = item ? mediaType(item) : 'movie';
-      const path = item
-        ? `/${type}/${item.id}/recommendations`
-        : `/discover/movie?with_genres=${encodeURIComponent(genres.join(','))}`;
-      fetch(`/api/tmdb${path}`)
-        .then((response) => {
-          if (!response.ok) throw new Error();
-          return response.json();
-        })
-        .then((data) => {
-          if (!cancelled)
-            similar = (data.results || []).map((value: Media) => ({
-              ...value,
-              media_type: type
-            }));
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
+    if (!$ready || !personal || (!item && !genres)) return;
+    const controller = new AbortController();
+    const type = item ? mediaType(item) : 'movie';
+    const path = item
+      ? `/${type}/${item.id}/recommendations`
+      : `/discover/movie?with_genres=${encodeURIComponent(genres)}`;
+    fetch(`/api/tmdb${path}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then((data) => {
+        if (!controller.signal.aborted)
+          similar = (data.results || []).map((value: Media) => ({
+            ...value,
+            media_type: type
+          }));
+      })
+      .catch(() => {});
+    return () => controller.abort();
   });
 </script>
 

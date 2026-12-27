@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { tmdb } from './catalog';
 import { readJson, RequestError } from './request';
 import { preferencesSchema, progressSchema, mediaIdSchema } from './validation';
+import { activitySettings } from '../lib/preferences';
 
 const json = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -182,6 +183,9 @@ export async function handleApi(request: Request): Promise<Response> {
         ...body,
         ...(progressId ? { movieId: progressId[1] } : {})
       });
+      const preferences = await storage.getUserPreferences(userId);
+      if (!activitySettings(preferences?.appSettings).watchHistory)
+        return json({ success: true, skipped: true });
       const item = await storage.updateWatchProgress({ ...data, userId });
       return item
         ? json({ success: true, item })

@@ -1,22 +1,42 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { useApp } from '#lib/state.ts';
+  import { site } from '#lib/site.ts';
+  import { useHoliday } from '#lib/holiday-context.ts';
+  import type { HolidayId } from '#lib/holidays.ts';
   import Icon from './Icon.svelte';
+  import HolidayArt, { type HolidayArtName } from './HolidayArt.svelte';
+  import HolidayLights from './HolidayLights.svelte';
   const app = useApp();
+  const holiday = useHoliday();
+  const brandArt: Record<HolidayId, HolidayArtName> = {
+    christmas: 'santa-hat',
+    'new-year': 'sparkle',
+    halloween: 'witch-hat',
+    ramadan: 'crescent',
+    eid: 'crescent'
+  };
+  let snowy = $derived(holiday()?.id === 'christmas');
   const { session } = app;
   let menu = $state(false);
+  function closeMenu() {
+    menu = false;
+  }
+  afterNavigate(closeMenu);
   $effect(() => {
     document.body.dataset.accountMenu = String(menu);
     return () => delete document.body.dataset.accountMenu;
   });
-  let condensed = $state(false);
+  let scrolled = $state(false);
   let nav = $state<HTMLElement>(null!);
   let pill = $state({ x: 0, width: 108 });
   const links = [
     ['/', 'Home', 'home'],
     ['/movies', 'Movies', 'film'],
     ['/tv', 'Shows', 'tv'],
+    ['/mix', 'AI Mix', 'mix'],
     ['/my-list', 'My List', 'bookmark']
   ];
   let active = $derived(
@@ -38,12 +58,11 @@
   }
   $effect(() => {
     active;
-    menu = false;
     requestAnimationFrame(measure);
   });
   onMount(() => {
     const scroll = () => {
-      condensed = window.scrollY > 80;
+      scrolled = window.scrollY > 80;
     };
     const resize = new ResizeObserver(measure);
     if (nav) resize.observe(nav);
@@ -62,7 +81,7 @@
     if (event.key === 'Escape') menu = false;
   }}
 />
-<header class="ym-navigation" class:condensed>
+<header class="ym-navigation" class:scrolled>
   <div class="nav-brand-group">
     {#if active !== '/'}<button
         class="back-control"
@@ -79,7 +98,10 @@
         alt="YMovies"
         width="42"
         height="44"
-      /></a
+      />{#if holiday()}<HolidayArt
+          name={brandArt[holiday()!.id]}
+          class="brand-accessory {brandArt[holiday()!.id]}"
+        />{/if}</a
     >
   </div>
   <nav class="ym-desktop-nav" aria-label="Main navigation" bind:this={nav}>
@@ -111,23 +133,41 @@
       aria-expanded={menu}
       onclick={() => (menu = !menu)}><Icon name="settings" size={20} /></button
     >
+    {#if snowy}<HolidayArt name="snow-cap" class="holiday-snow-cap" />{/if}
+    {#if holiday()}<HolidayLights />{/if}
   </nav>
+  <a
+    class="nav-round"
+    href={site.author.contact}
+    target="_blank"
+    rel="noreferrer"
+    aria-label="Contact and feedback"
+    title="Contact and feedback"
+    >{#if snowy}<HolidayArt
+        name="snow-cap-round"
+        class="holiday-snow-cap round"
+      />{/if}<Icon name="messages" size={21} /></a
+  >
 </header>
+<!-- Phones: the lights run along the top of the screen instead. -->
+{#if holiday()}<HolidayLights variant="top" />{/if}
 {#if menu}<button
     class="menu-dismiss"
     aria-label="Close account menu"
     onclick={() => (menu = false)}
   ></button>
   <nav class="ym-account-menu" aria-label="Account menu">
-    <a href={$session ? '/profile' : '/signin'}
+    <a href={$session ? '/profile' : '/signin'} onclick={closeMenu}
       ><Icon name="user" size={17} />{$session ? 'Your profile' : 'Login'}</a
     >
     <hr />
-    <a href="/settings"><Icon name="settings" size={17} />Settings</a>
-    <a href="/my-list?tab=history"
+    <a href="/settings" onclick={closeMenu}
+      ><Icon name="settings" size={17} />Settings</a
+    >
+    <a href="/my-list?tab=history" onclick={closeMenu}
       ><Icon name="clock" size={17} />Watch History</a
     >
-    <a href="/my-list?tab=collections"
+    <a href="/my-list?tab=collections" onclick={closeMenu}
       ><Icon name="bookmark" size={17} />Collections</a
     >
     {#if $session}<button
@@ -153,4 +193,5 @@
     aria-expanded={menu}
     onclick={() => (menu = !menu)}><Icon name="settings" size={23} /></button
   >
+  {#if snowy}<HolidayArt name="snow-cap" class="holiday-snow-cap" />{/if}
 </nav>

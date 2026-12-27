@@ -19,13 +19,14 @@
   function toggle(id: number) {
     const value = String(id);
     const other = mode === 'likedGenres' ? 'dislikedGenres' : 'likedGenres';
-    const current = $preferences[mode];
-    void app.update({
-      [mode]: current.includes(value)
-        ? current.filter((entry) => entry !== value)
-        : [...current, value],
-      [other]: $preferences[other].filter((entry) => entry !== value)
-    });
+    const selected = mode;
+    const remove = $preferences[selected].includes(value);
+    void app.update((current) => ({
+      [selected]: remove
+        ? current[selected].filter((entry) => entry !== value)
+        : [...new Set([...current[selected], value])],
+      [other]: current[other].filter((entry) => entry !== value)
+    }));
   }
 </script>
 

@@ -1,5 +1,29 @@
 # Deployment
 
+## Cloudflare Workers
+
+Build and deploy with the Cloudflare adapter. `wrangler.jsonc` attaches `ymovies.yerradouani.me` and enables the `workers.dev` test URL.
+
+```sh
+npm ci
+npx wrangler login
+npm run deploy:cloudflare
+```
+
+Copy the existing production settings to the Worker's Variables and Secrets. Set `TMDB_API_KEY` or `TMDB_BEARER_TOKEN`, `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `PUBLIC_SUPABASE_URL`, and `PUBLIC_SUPABASE_ANON_KEY`. Include `RECOMMENDATION_SERVICE_URL` and `RECOMMENDATION_SERVICE_TOKEN` if the Python service is configured. The Worker uses the existing Neon database over HTTP. Keep the production Supabase site URL and callback allowlist for `ymovies.yerradouani.me`.
+
+Run the SEO smoke test against the `workers.dev` URL. The preview should send `X-Robots-Tag: noindex, follow` and render production canonical URLs. The catalog flag verifies server-rendered movie, series, provider and genre pages and dynamic sitemap entries.
+
+```sh
+TEST_BASE_URL=https://<worker-url> SEO_SMOKE_PREVIEW=1 SEO_SMOKE_REQUIRE_CATALOG=1 npm run test:seo
+```
+
+Check `/api/health`, `/api/tmdb/movie/550`, and sign-in, watchlist and watch history with a test account. If a Worker release needs to be reverted, use `npx wrangler rollback` to restore a previous Worker version. [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+When taking over a hostname from another host, deploy to `workers.dev` with the custom domain omitted from `routes`, then verify the preview. Record the old DNS settings and remove the conflicting DNS record for the exact hostname in the Cloudflare dashboard. Restore the route in `wrangler.jsonc` and run `npx wrangler triggers deploy --config wrangler.jsonc` to attach the tested Worker version. [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+Run the same SEO smoke test on `https://ymovies.yerradouani.me` with `SEO_SMOKE_PREVIEW` unset. Check that Cloudflare security and crawl settings allow verified Googlebot through and that the production hostname serves the app's `/robots.txt`. Preserve the existing Search Console verification and sitemap URL. After the cutover, use URL Inspection on the homepage and a title detail page and monitor crawl errors and indexing. [Google Search Central hosting migration guide](https://developers.google.com/search/docs/crawling-indexing/site-move-no-url-changes)
+
 ## Vercel
 
 Import the repository as a SvelteKit project. Use `npm ci` and `npm run build`. Vercel supplies `VERCEL`, so `vite.config.ts` selects the Vercel adapter. Let the adapter manage deployment output.
@@ -20,7 +44,7 @@ Set `TMDB_API_KEY` and a long random `RECOMMENDATION_SERVICE_TOKEN` on the Pytho
 
 ## Public identity
 
-The canonical origin is `https://ymovies.yerradouani.me`, configured in `src/lib/site.ts`. Update that constant and the package homepage if moving domains. Preview deployments send `X-Robots-Tag: noindex`. Submit `/sitemap.xml` through the verified domain's Google Search Console property after publishing. Rankings depend on content, reputation and search relevance; metadata cannot guarantee a position.
+The canonical origin is `https://ymovies.yerradouani.me`, configured in `src/lib/site.ts`. Preview deployments send `X-Robots-Tag: noindex`. The production sitemap is `/sitemap.xml` in the existing Search Console property.
 
 The site uses CSP and response security headers. A custom Supabase domain needs its HTTPS and WebSocket origins added to `connect-src` in `vite.config.ts`. Verify sign-in and trailer playback after changing the policy.
 

@@ -2,6 +2,7 @@
   import type { CatalogSection, Media } from '#lib/types/media.ts';
   import { useApp } from '#lib/state.ts';
   import Hero from './Hero.svelte';
+  import HolidayScene from './HolidayScene.svelte';
   import MediaRow from './MediaRow.svelte';
   import ProviderRow from './ProviderRow.svelte';
   import Recommendations from './Recommendations.svelte';
@@ -46,13 +47,14 @@
       <h1>Your next great watch is on its way</h1>
       <p>The catalog is temporarily unavailable.</p>
       <a class="button primary" href="/" data-sveltekit-reload>Try again</a>
-    </div>{:else}<Hero items={featured} />
+    </div>{:else}<HolidayScene /><Hero items={featured} />
     <div class="home-rows">
       <ProviderRow /><MediaRow
         title="Continue Watching"
         items={watching}
         href="/my-list?tab=watching"
       /><MediaRow
+        id="top-10"
         title="Top 10 on YMovies today"
         items={ranked}
         ranked

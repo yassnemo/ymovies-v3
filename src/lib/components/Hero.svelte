@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { Media } from '#lib/types/media.ts';
   import {
     mediaTitle,
     mediaHref,
     mediaYear,
     mediaKey,
-    imageUrl
+    imageUrl,
+    backdropSource,
+    sharpBackdropUrl
   } from '#lib/types/media.ts';
   import { movieGenres, tvGenres } from '#lib/genres.ts';
   import { useApp } from '#lib/state.ts';
@@ -54,7 +56,12 @@
   let failedLogo = $state('');
   $effect(() => {
     const current = item;
-    if (!current || current.logo_path || logos[mediaKey(current)] !== undefined)
+    if (
+      !current ||
+      $preferences.appSettings.showLogos === false ||
+      typeof current.logo_path === 'string' ||
+      logos[mediaKey(current)] !== undefined
+    )
       return;
     const controller = new AbortController();
     fetch(
@@ -92,6 +99,91 @@
         'url("' + imageUrl(item.backdrop_path, 'w300') + '")'
       );
   });
+  // Sharper artwork without a slower first paint: the hero first shows the same
+  // light srcset as before; once the page is idle a 1920px file is fetched,
+  // decoded off-screen and swapped in, and the next slide's file is fetched
+  // during the current slide so transitions show it immediately.
+  let sharp = $state<Record<string, string>>({});
+  let wantsSharp = $state(false);
+  const sharpening = new Map<string, Promise<void>>();
+  function constrainedNetwork() {
+    const connection = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    return (
+      connection?.saveData === true ||
+      /2g|3g/.test(connection?.effectiveType ?? '')
+    );
+  }
+  // An attachment rather than onload: the CSP blocks Svelte's inline
+  // onload="this.__e=event" capture, so a load before hydration is never seen.
+  function watchSharpness(image: HTMLImageElement) {
+    const check = () => untrack(() => checkSharpness(image));
+    if (image.complete && image.naturalWidth) check();
+    image.addEventListener('load', check);
+    return () => image.removeEventListener('load', check);
+  }
+  function checkSharpness(image: HTMLImageElement) {
+    if (wantsSharp || constrainedNetwork()) return;
+    const loaded = Number(/\/w(\d+)\//.exec(image.currentSrc)?.[1]);
+    if (!loaded || loaded >= 1920) return;
+    // object-fit: cover draws the art wider than the viewport on most screens.
+    const box = image.getBoundingClientRect();
+    const ratio = image.naturalWidth / image.naturalHeight || 16 / 9;
+    const drawn = Math.max(box.width, box.height * ratio) * devicePixelRatio;
+    wantsSharp = drawn > loaded * 1.1;
+  }
+  function sharpen(target: Media) {
+    const key = mediaKey(target);
+    const url = sharpBackdropUrl(target);
+    if (!url) return Promise.resolve();
+    let task = sharpening.get(key);
+    if (!task) {
+      const probe = new Image();
+      probe.src = url;
+      // A refused or failed download keeps the lighter image; never retried.
+      task = probe.decode().then(
+        () => void (sharp[key] = url),
+        () => {}
+      );
+      sharpening.set(key, task);
+    }
+    return task;
+  }
+  $effect(() => {
+    if (!wantsSharp || !item) return;
+    const current = item;
+    const next = items[(index + 1) % items.length];
+    let cancelled = false;
+    let handle = 0;
+    const idle = 'requestIdleCallback' in window;
+    const run = () =>
+      void sharpen(current).then(() => {
+        if (!cancelled && next) void sharpen(next);
+      });
+    // Leave the network to the page's own resources: wait for load, then idle.
+    const schedule = () => {
+      handle = idle
+        ? requestIdleCallback(run, { timeout: 2000 })
+        : window.setTimeout(run, 300);
+    };
+    if (document.readyState === 'complete') schedule();
+    else addEventListener('load', schedule, { once: true });
+    return () => {
+      cancelled = true;
+      removeEventListener('load', schedule);
+      if (idle) cancelIdleCallback(handle);
+      else clearTimeout(handle);
+    };
+  });
+  function backdrop(target: Media) {
+    const url = sharp[mediaKey(target)];
+    return url
+      ? { src: url, srcset: undefined, sizes: undefined }
+      : backdropSource(target, 780);
+  }
   function go(next: number) {
     if (!items.length) return;
     previous = item;
@@ -125,10 +217,7 @@
         ></div>
         <img
           class="ym-hero-image outgoing"
-          src={imageUrl(
-            previous.backdrop_path || previous.poster_path,
-            'w1280'
-          )}
+          {...backdrop(previous)}
           alt=""
         />{/key}{/if}
     {#key mediaKey(item)}<div
@@ -140,9 +229,10 @@
       ></div>
       <img
         class="ym-hero-image"
-        src={imageUrl(item.backdrop_path || item.poster_path, 'w1280')}
+        {...backdrop(item)}
         alt=""
         fetchpriority="high"
+        {@attach watchSharpness}
       />{/key}
     <div class="ym-hero-scrim"></div>
     {#key mediaKey(item)}<div class="ym-hero-copy hero-copy">

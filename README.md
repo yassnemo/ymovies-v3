@@ -9,8 +9,11 @@
   <a href="docs/CONTRIBUTING.md">Make it better</a>
 </p>
 
-
 I built YMovies to make finding something to watch feel good, and remembering it easy. Browse movies and shows, watch trailers, explore a cast, and keep a library of favorites, watchlists and episode progress.
+
+**[Movie Mix](docs/MOVIE_MIX.md)** lets two people pick a film each and slide toward a story they both like. I used MiniLM to encode 1,497 plot summaries. Search by title or describe a scene for on-device story search. Switch to genre matching or open **Why this pick?** to see how each film changes the result.
+
+**[AI discovery](docs/AI_DISCOVERY.md)** brings the same on-device model to 1,774 movies and 787 series. Search by plot, pick something from your watchlist, refine a recommendation, check streaming offers in your country or catch up through the last episode you watched. The guide includes screenshots, ranking details and a ten-clue browser test.
 
 The interface is Svelte from end to end. SvelteKit renders pages and serves the API, TypeScript keeps the data in shape, and TMDB supplies the catalog. Browsing works without an account. Guest libraries stay on the device; signing in adds sync through Supabase and PostgreSQL.
 
@@ -58,7 +61,7 @@ npm run dev
 
 On PowerShell, use `Copy-Item .env.example .env`. Open **http://localhost:5000**.
 
-Set `TMDB_API_KEY` or `TMDB_BEARER_TOKEN` to load the catalog. Without credentials, the app shows an unavailable state. Accounts are optional: the [setup guide](docs/setup/INSTALLATION.md) explains the Supabase and database variables. Keep server credentials out of `PUBLIC_` variables and source control.
+Try [Movie Mix locally](http://localhost:5000/mix) with the included index. Set `TMDB_API_KEY` or `TMDB_BEARER_TOKEN` for the live catalog and detail pages. Accounts are optional. The [setup guide](docs/setup/INSTALLATION.md) explains the Supabase and database variables. Keep server credentials out of `PUBLIC_` variables and source control.
 
 ## Bring your own editor
 

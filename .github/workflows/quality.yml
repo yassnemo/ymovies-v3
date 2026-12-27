@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [node, vercel]
+        adapter: [node, vercel, cloudflare]
     env:
       VERCEL: ${{ matrix.adapter == 'vercel' && '1' || '' }}
     steps:
@@ -32,7 +32,12 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm audit --audit-level=moderate
-      - run: npm run build
+      - if: matrix.adapter != 'cloudflare'
+        run: npm run build
+      - if: matrix.adapter == 'cloudflare'
+        run: npm run build:cloudflare
+      - if: matrix.adapter == 'cloudflare'
+        run: npx wrangler deploy --dry-run
   recommendations:
     runs-on: ubuntu-latest
     steps:

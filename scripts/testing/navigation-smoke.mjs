@@ -161,8 +161,8 @@ for (const viewport of [
       "performance.getEntriesByType('resource').filter(r => /\\/fonts\\//.test(r.name)).map(r => ({file: new URL(r.name).pathname, bytes: r.decodedBodySize}))"
     );
     assert.ok(
-      fonts.every((font) => !font.file.endsWith('.ttf')),
-      'the old TTF is never requested'
+      fonts.every((font) => !/\/Inter-variable\.(ttf|woff2)$/.test(font.file)),
+      'full Inter fonts are never requested'
     );
     assert.ok(
       fonts.reduce((total, font) => total + font.bytes, 0) < 876576,
@@ -170,8 +170,9 @@ for (const viewport of [
     );
     assert.equal(
       await browser.evaluate(`(async () => {
-      const faces = await document.fonts.load('400 16px Inter', 'Ελληνικά Кириллица');
-      return faces.some(face => face.status === 'loaded' && face.unicodeRange === 'U+0-10FFFF');
+      const samples = ['Ελληνικά', 'Кириллица', 'Łódź', 'Tiếng Việt'];
+      const faces = await Promise.all(samples.map(text => document.fonts.load('400 16px Inter', text)));
+      return faces.every(group => group.some(face => face.status === 'loaded' && face.unicodeRange !== 'U+0-10FFFF'));
     })()`),
       true,
       'the full fallback decodes for non-Latin text'

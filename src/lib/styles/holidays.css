@@ -1,0 +1,527 @@
+/* Holiday themes, keyed on html[data-holiday] (set on the server, corrected in
+   the browser). Accents apply when the viewer keeps the default theme: a chosen
+   theme is set inline on <html> and wins. Text on each accent meets WCAG AA. */
+/* --bulb-1 to --bulb-4 colour the string lights under the navigation pill. */
+html[data-holiday='christmas'] {
+  --ym-accent: #c8102e;
+  --ym-accent-text: #fff;
+  --ym-accent-hover: #d62a45;
+  --bulb-1: #ff4757;
+  --bulb-2: #ffc83d;
+  --bulb-3: #3ddc84;
+  --bulb-4: #4aa8ff;
+}
+html[data-holiday='new-year'] {
+  --ym-accent: #f5c451;
+  --ym-accent-text: #1a1300;
+  --ym-accent-hover: #ffd57a;
+  --bulb-1: #f5c451;
+  --bulb-2: #fff1c2;
+  --bulb-3: #f5c451;
+  --bulb-4: #fff1c2;
+}
+html[data-holiday='halloween'] {
+  --ym-accent: #ff7a1a;
+  --ym-accent-text: #1a0b00;
+  --ym-accent-hover: #ff9442;
+  --bulb-1: #ff7a1a;
+  --bulb-2: #a46bff;
+  --bulb-3: #ff7a1a;
+  --bulb-4: #a46bff;
+}
+html[data-holiday='ramadan'] {
+  --ym-accent: #e9c46a;
+  --ym-accent-text: #1a1300;
+  --ym-accent-hover: #f2d68e;
+  --bulb-1: #e9c46a;
+  --bulb-2: #fff0c2;
+  --bulb-3: #e9c46a;
+  --bulb-4: #fff0c2;
+}
+html[data-holiday='eid'] {
+  --ym-accent: #5fd3a8;
+  --ym-accent-text: #002116;
+  --ym-accent-hover: #83e0bd;
+  --bulb-1: #5fd3a8;
+  --bulb-2: #e9c46a;
+  --bulb-3: #5fd3a8;
+  --bulb-4: #e9c46a;
+}
+
+/* Snow on the navigation pill and the round button (Christmas). Offsets are
+   from the padding box, inside the 1px border; the pill is 54px tall. */
+.holiday-snow-cap {
+  position: absolute;
+  top: -8px;
+  left: 9px;
+  right: 9px;
+  width: calc(100% - 18px);
+  height: 13px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #0006);
+}
+.holiday-snow-cap.round {
+  top: -7px;
+  left: -1px;
+  right: auto;
+  width: 54px;
+  height: 14px;
+}
+
+/* String lights hanging under the navigation pill. */
+.holiday-lights {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  right: 0;
+  height: 20px;
+  pointer-events: none;
+}
+.holiday-lights svg {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 8px;
+  overflow: visible;
+}
+.holiday-lights path {
+  fill: none;
+  stroke: #2e4636;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.holiday-bulb {
+  position: absolute;
+  top: 7px;
+  width: 7px;
+  height: 10px;
+  margin-left: -3.5px;
+  border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+  /* Unlit glass, seen when the bulb dims. */
+  background: #2a2a2a;
+  background: color-mix(in srgb, var(--bulb) 32%, #121212);
+}
+.holiday-bulb:nth-of-type(4n + 1) {
+  --bulb: var(--bulb-1);
+}
+.holiday-bulb:nth-of-type(4n + 2) {
+  --bulb: var(--bulb-2);
+}
+.holiday-bulb:nth-of-type(4n + 3) {
+  --bulb: var(--bulb-3);
+}
+.holiday-bulb:nth-of-type(4n) {
+  --bulb: var(--bulb-4);
+}
+.holiday-bulb::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 1.5px;
+  width: 4px;
+  height: 4.5px;
+  border-radius: 1px 1px 1.5px 1.5px;
+  background: #26362c;
+}
+/* The lit glass and its glow; only its opacity animates. */
+.holiday-bulb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bulb);
+  background: radial-gradient(
+    circle at 38% 30%,
+    #fffd 0 13%,
+    var(--bulb) 45%,
+    color-mix(in srgb, var(--bulb) 72%, #000) 100%
+  );
+  box-shadow: 0 0 6px 1px var(--bulb);
+  box-shadow:
+    0 0 5px 1px color-mix(in srgb, var(--bulb) 75%, transparent),
+    0 0 12px 2px color-mix(in srgb, var(--bulb) 35%, transparent);
+  animation: holiday-bulb var(--twinkle, 4s) ease-in-out
+    var(--twinkle-delay, 0s) infinite;
+}
+
+/* Logo accessory. */
+.ym-brand {
+  position: relative;
+}
+.brand-accessory {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #0008);
+}
+.brand-accessory.santa-hat,
+.brand-accessory.witch-hat {
+  width: 27px;
+  height: 24px;
+  top: -6px;
+  left: -5px;
+  transform: rotate(-20deg);
+}
+.brand-accessory.sparkle {
+  width: 14px;
+  height: 14px;
+  top: -2px;
+  right: -9px;
+  color: #f5c451;
+  animation: holiday-twinkle 2.4s ease-in-out infinite;
+}
+.brand-accessory.crescent {
+  width: 17px;
+  height: 17px;
+  top: -5px;
+  right: -11px;
+  color: #e9c46a;
+}
+
+/* Homepage scene. */
+.holiday-scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 760px;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+}
+.holiday-scene.paused,
+.holiday-scene.paused * {
+  animation-play-state: paused !important;
+}
+/* One animated layer per flake: the sway is part of the fall. */
+.holiday-flake {
+  position: absolute;
+  top: -12px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 50%, #ffffff00 75%);
+  opacity: var(--opacity);
+  animation: holiday-fall linear infinite;
+  will-change: transform;
+}
+/* A few larger crystals among the flakes. */
+.holiday-crystal {
+  position: absolute;
+  top: -24px;
+  width: var(--size);
+  height: var(--size);
+  color: #fff;
+  opacity: 0.85;
+  animation: holiday-fall-spin linear infinite;
+}
+.holiday-crystal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.holiday-confetti {
+  position: absolute;
+  top: -20px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: holiday-confetti ease-in 1 both;
+}
+.holiday-twinkle {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  color: #fff3c4;
+  opacity: 0.2;
+  animation: holiday-twinkle 4s ease-in-out infinite;
+}
+.holiday-twinkle svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.holiday-glow {
+  position: absolute;
+  inset: 0;
+  animation: holiday-glow 6s ease-in-out infinite alternate;
+}
+[data-scene='halloween'] .holiday-glow {
+  background:
+    radial-gradient(60% 45% at 50% 0%, #ff7a1a3d, #ff7a1a00 70%),
+    radial-gradient(40% 50% at 0% 10%, #6d3bd42e, #6d3bd400 70%),
+    radial-gradient(40% 50% at 100% 10%, #6d3bd42e, #6d3bd400 70%);
+}
+[data-scene='ramadan'] .holiday-glow,
+[data-scene='eid'] .holiday-glow {
+  background: radial-gradient(55% 40% at 32% 0%, #e9c46a24, #e9c46a00 70%);
+}
+.holiday-bat {
+  position: absolute;
+  left: 0;
+  width: 40px;
+  height: 20px;
+  color: #2a1a3a;
+  opacity: 0;
+  /* An orange rim light keeps the silhouettes readable on dark artwork. */
+  filter: drop-shadow(0 0 1.5px #ff9442) drop-shadow(0 0 8px #ff7a1a99);
+  animation: holiday-fly linear infinite;
+}
+.holiday-bat svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: holiday-flap 0.32s ease-in-out infinite alternate;
+}
+.holiday-bat[data-bat='0'] {
+  top: 120px;
+  animation-duration: 19s;
+  animation-delay: 1.5s;
+}
+.holiday-bat[data-bat='1'] {
+  top: 210px;
+  width: 24px;
+  height: 12px;
+  animation-duration: 26s;
+  animation-delay: 8s;
+}
+.holiday-bat[data-bat='2'] {
+  top: 70px;
+  width: 20px;
+  height: 10px;
+  animation-duration: 31s;
+  animation-delay: 15s;
+}
+.holiday-lantern {
+  position: absolute;
+  top: 0;
+  width: 26px;
+  transform-origin: 50% 0;
+  animation: holiday-swing 6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px #ffd77a66);
+}
+.holiday-lantern::before {
+  content: '';
+  display: block;
+  width: 1px;
+  height: var(--string);
+  margin: 0 auto;
+  background: linear-gradient(#e9c46a00, #e9c46acc);
+}
+.holiday-lantern svg {
+  display: block;
+  width: 26px;
+  height: 43px;
+}
+/* Between the logo and the navigation pill. */
+.holiday-lantern[data-lantern='0'] {
+  left: max(310px, 20%);
+  --string: 70px;
+}
+.holiday-lantern[data-lantern='1'] {
+  left: max(390px, 28%);
+  --string: 118px;
+  animation-duration: 7.2s;
+  animation-delay: -2s;
+}
+.holiday-lantern[data-lantern='2'] {
+  left: max(470px, 36%);
+  --string: 46px;
+  animation-duration: 5.4s;
+  animation-delay: -4s;
+}
+/* Narrower desktops: the navigation pill reaches the lanterns, so they hang
+   below it on longer strings. */
+@media (min-width: 640px) and (max-width: 1199px) {
+  .holiday-lantern[data-lantern='0'] {
+    --string: 96px;
+  }
+  .holiday-lantern[data-lantern='1'] {
+    --string: 136px;
+  }
+  .holiday-lantern[data-lantern='2'] {
+    --string: 104px;
+  }
+}
+
+/* Phones show the top string of lights instead (see below). */
+.holiday-lights.top {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  /* Lights along the top of the screen; snow on the bottom bar. */
+  .holiday-lights.top {
+    display: block;
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0;
+    right: 0;
+    height: 24px;
+    z-index: 91;
+  }
+  .holiday-lights.top .holiday-bulb {
+    top: 6px;
+  }
+  /* The bottom bar is 64px tall, so its corners are rounder. */
+  .ym-mobile-nav .holiday-snow-cap {
+    left: 13px;
+    width: calc(100% - 26px);
+  }
+  .holiday-snow-cap.round {
+    display: none;
+  }
+  /* Snow reaches further down the phone screen. */
+  .holiday-scene {
+    height: 800px;
+    mask-image: linear-gradient(to bottom, #000 0%, #000 80%, transparent 100%);
+  }
+  .holiday-flake:nth-child(n + 25),
+  .holiday-crystal:nth-of-type(n + 3),
+  .holiday-confetti:nth-child(n + 25) {
+    display: none;
+  }
+  .holiday-lantern[data-lantern='0'] {
+    left: 70%;
+    --string: 96px;
+  }
+  .holiday-lantern[data-lantern='1'] {
+    left: 81%;
+    --string: 140px;
+  }
+  .holiday-lantern[data-lantern='2'] {
+    left: 91%;
+    --string: 74px;
+  }
+}
+
+@keyframes holiday-fall {
+  25% {
+    transform: translate3d(calc(var(--drift) * 0.25 + 5px), 195px, 0);
+  }
+  50% {
+    transform: translate3d(calc(var(--drift) * 0.5 - 5px), 390px, 0);
+  }
+  75% {
+    transform: translate3d(calc(var(--drift) * 0.75 + 5px), 585px, 0);
+  }
+  100% {
+    transform: translate3d(var(--drift), 780px, 0);
+  }
+}
+@keyframes holiday-fall-spin {
+  to {
+    transform: translate3d(var(--drift), 790px, 0) rotate(210deg);
+  }
+}
+@keyframes holiday-bulb {
+  0%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.15;
+  }
+  84% {
+    opacity: 1;
+  }
+}
+@keyframes holiday-confetti {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift), 640px, 0) rotate(var(--spin));
+  }
+}
+@keyframes holiday-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+@keyframes holiday-glow {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes holiday-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(-60px, 0, 0);
+  }
+  4%,
+  46% {
+    opacity: 0.9;
+  }
+  25% {
+    transform: translate3d(50vw, -26px, 0);
+  }
+  50% {
+    opacity: 0;
+    transform: translate3d(104vw, 12px, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(104vw, 12px, 0);
+  }
+}
+@keyframes holiday-flap {
+  to {
+    transform: scaleY(0.55);
+  }
+}
+@keyframes holiday-swing {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+
+/* Reduced motion: drop the moving pieces, keep the still decorations. */
+@media (prefers-reduced-motion: reduce) {
+  .holiday-flake,
+  .holiday-crystal,
+  .holiday-confetti,
+  .holiday-bat {
+    display: none;
+  }
+  .holiday-scene *,
+  .holiday-bulb::after,
+  .brand-accessory {
+    animation: none !important;
+  }
+  .holiday-twinkle {
+    opacity: 0.5;
+  }
+}
+html[data-reduced-motion='true'] .holiday-flake,
+html[data-reduced-motion='true'] .holiday-crystal,
+html[data-reduced-motion='true'] .holiday-confetti,
+html[data-reduced-motion='true'] .holiday-bat {
+  display: none;
+}
+html[data-reduced-motion='true'] .holiday-scene *,
+html[data-reduced-motion='true'] .holiday-bulb::after,
+html[data-reduced-motion='true'] .brand-accessory {
+  animation: none !important;
+}
+html[data-reduced-motion='true'] .holiday-twinkle {
+  opacity: 0.5;
+}

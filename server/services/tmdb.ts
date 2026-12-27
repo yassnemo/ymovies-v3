@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import axios from 'axios';
 
 const SECOND = 1_000;
@@ -48,12 +49,15 @@ interface CacheEntry {
   policy: TMDBCachePolicy;
 }
 
-interface SharedState {
+interface PendingRequests {
+  inFlight: Map<string, Promise<CacheEntry>>;
+  activeRequests: number;
+}
+
+interface SharedState extends PendingRequests {
   cache: Map<string, CacheEntry>;
   cacheBytes: number;
   notFound: Map<string, number>;
-  inFlight: Map<string, Promise<CacheEntry>>;
-  activeRequests: number;
   recentRequestStarts: number[];
   backoffUntil: number;
   consecutiveFailures: number;
@@ -78,6 +82,11 @@ const newState = (): SharedState => ({
   consecutiveFailures: 0
 });
 const sharedState = newState();
+const workerRequest = new AsyncLocalStorage<PendingRequests>();
+
+export function withTMDBRequest<T>(run: () => T): T {
+  return workerRequest.run({ inFlight: new Map(), activeRequests: 0 }, run);
+}
 
 const PUBLIC_ENDPOINT_PATTERNS = [
   /^\/trending\/(movie|tv|all)\/(day|week)$/,
@@ -126,6 +135,7 @@ const ALLOWED_QUERY_PARAMS = new Set([
   'with_original_language',
   'with_runtime.gte',
   'with_runtime.lte',
+  'with_watch_monetization_types',
   'with_watch_providers',
   'without_genres'
 ]);
@@ -141,6 +151,7 @@ const SAFE_APPEND_RESPONSES = new Set([
   'release_dates',
   'reviews',
   'similar',
+  'watch/providers',
   'videos'
 ]);
 
@@ -329,6 +340,9 @@ export class TMDBService {
     const cacheKey = createTMDBCacheKey(normalizedEndpoint, normalizedParams);
     const policy = cachePolicyFor(normalizedEndpoint);
     const now = this.now();
+    // Workers can reuse cached JSON, but pending fetches belong to one request.
+    const requestScope = workerRequest.getStore();
+    const { inFlight } = requestScope ?? this.state;
     const negativeUntil = this.state.notFound.get(cacheKey);
     if (negativeUntil && negativeUntil > now)
       throw new TMDBServiceError('TMDB resource not found', 404, false);
@@ -338,18 +352,19 @@ export class TMDBService {
     if (cached) {
       const state = getCacheState(cached, now);
       if (state === 'fresh') return this.result<T>(cached, 'HIT', now);
-      if (state === 'stale') {
+      if (state === 'stale' && !requestScope) {
         void this.refresh(
           cacheKey,
           normalizedEndpoint,
           normalizedParams,
-          policy
+          policy,
+          inFlight
         ).catch(() => undefined);
         return this.result<T>(cached, 'STALE', now);
       }
     }
 
-    const existingRequest = this.state.inFlight.get(cacheKey);
+    const existingRequest = inFlight.get(cacheKey);
     if (existingRequest) {
       if (cached && now < cached.staleIfErrorUntil)
         return this.result<T>(cached, 'STALE', now);
@@ -379,7 +394,8 @@ export class TMDBService {
           cacheKey,
           normalizedEndpoint,
           normalizedParams,
-          policy
+          policy,
+          inFlight
         ),
         'MISS',
         this.now()
@@ -421,9 +437,10 @@ export class TMDBService {
     cacheKey: string,
     endpoint: string,
     params: QueryParams,
-    policy: TMDBCachePolicy
+    policy: TMDBCachePolicy,
+    inFlight: Map<string, Promise<CacheEntry>>
   ): Promise<CacheEntry> {
-    const existing = this.state.inFlight.get(cacheKey);
+    const existing = inFlight.get(cacheKey);
     if (existing) return existing;
 
     const promise = (async () => {
@@ -455,12 +472,11 @@ export class TMDBService {
       }
     })();
 
-    this.state.inFlight.set(cacheKey, promise);
+    inFlight.set(cacheKey, promise);
     try {
       return await promise;
     } finally {
-      if (this.state.inFlight.get(cacheKey) === promise)
-        this.state.inFlight.delete(cacheKey);
+      if (inFlight.get(cacheKey) === promise) inFlight.delete(cacheKey);
     }
   }
 
@@ -472,8 +488,9 @@ export class TMDBService {
       throw new TMDBServiceError('TMDB service is not configured', 503, false);
     }
 
+    const pending = workerRequest.getStore() ?? this.state;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      this.reserveUpstreamRequest();
+      this.reserveUpstreamRequest(pending);
       try {
         const data = this.requestOverride
           ? await this.requestOverride(endpoint, params)
@@ -506,13 +523,13 @@ export class TMDBService {
         }
         await this.sleep(250 * (attempt + 1));
       } finally {
-        this.state.activeRequests = Math.max(0, this.state.activeRequests - 1);
+        pending.activeRequests -= 1;
       }
     }
     throw new TMDBServiceError('TMDB is temporarily unavailable', 503, true, 2);
   }
 
-  private reserveUpstreamRequest(): void {
+  private reserveUpstreamRequest(pending: PendingRequests): void {
     const now = this.now();
     if (this.state.backoffUntil > now) {
       throw new TMDBServiceError(
@@ -526,7 +543,7 @@ export class TMDBService {
       (startedAt) => now - startedAt < SECOND
     );
     if (
-      this.state.activeRequests >= 16 ||
+      pending.activeRequests >= 16 ||
       this.state.recentRequestStarts.length >= 30
     ) {
       throw new TMDBServiceError(
@@ -536,7 +553,7 @@ export class TMDBService {
         1
       );
     }
-    this.state.activeRequests += 1;
+    pending.activeRequests += 1;
     this.state.recentRequestStarts.push(now);
   }
 
@@ -546,6 +563,7 @@ export class TMDBService {
   ): Promise<unknown> {
     const usesBearer = this.apiKey.startsWith('ey');
     const response = await axios.get(`${this.baseUrl}${endpoint}`, {
+      ...(workerRequest.getStore() ? { adapter: 'fetch' } : {}),
       headers: usesBearer
         ? { Authorization: `Bearer ${this.apiKey}`, Accept: 'application/json' }
         : { Accept: 'application/json' },

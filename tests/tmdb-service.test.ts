@@ -5,7 +5,8 @@ import { createTMDBRequestUrl } from '../src/lib/tmdbUrl';
 import {
   createTMDBCacheKey,
   TMDBService,
-  TMDBServiceError
+  TMDBServiceError,
+  withTMDBRequest
 } from '../server/services/tmdb';
 
 test('cache keys normalize searches and query parameter order', () => {
@@ -129,6 +130,32 @@ test('identical misses share one upstream request and subsequent reads hit cache
   const cached = await service.getPublicResource('/trending/movie/week');
   assert.equal(cached.cacheStatus, 'HIT');
   assert.equal(upstreamCalls, 1);
+});
+
+test('Worker requests only coalesce their own TMDB fetches', async () => {
+  let upstreamCalls = 0;
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const service = new TMDBService('test-key', {
+    request: async () => {
+      upstreamCalls += 1;
+      await promise;
+      return { id: 550 };
+    }
+  });
+  const fetchMovie = () => service.getPublicResource('/movie/550');
+  const firstRequest = withTMDBRequest(() =>
+    Promise.all([fetchMovie(), fetchMovie()])
+  );
+  const secondRequest = withTMDBRequest(fetchMovie);
+  assert.equal(upstreamCalls, 2);
+  resolve();
+  const [first, second] = await Promise.all([firstRequest, secondRequest]);
+  assert.deepEqual(
+    first.map((result) => result.cacheStatus),
+    ['MISS', 'COALESCED']
+  );
+  assert.equal(second.cacheStatus, 'MISS');
+  assert.equal((await withTMDBRequest(fetchMovie)).cacheStatus, 'HIT');
 });
 
 test('stale-while-revalidate serves immediately and refreshes in the background', async () => {

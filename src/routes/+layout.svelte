@@ -10,6 +10,14 @@
   import { afterNavigate, onNavigate } from '$app/navigation';
   import { trackPageView } from '#lib/analytics.ts';
   import { APP_STATE, createAppState } from '#lib/state.ts';
+  import {
+    HOLIDAY_COOKIE,
+    activeHoliday,
+    holidayOn,
+    parseHolidayPreview,
+    type HolidayState
+  } from '#lib/holidays.ts';
+  import { provideHoliday } from '#lib/holiday-context.ts';
   import Navbar from '#lib/components/Navbar.svelte';
   import Footer from '#lib/components/Footer.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -19,30 +27,62 @@
   import '#lib/styles/catalog.css';
   import '#lib/styles/motion.css';
   import '#lib/styles/hero-background.css';
+  import '#lib/styles/holidays.css';
   let {
     data,
     children
-  }: { data: { supabase: { url: string; key: string } }; children: Snippet } =
-    $props();
+  }: {
+    data: { supabase: { url: string; key: string }; holiday: HolidayState };
+    children: Snippet;
+  } = $props();
   const app = createAppState(untrack(() => data.supabase));
   setContext(APP_STATE, app);
   const { notice, preferences, ready } = app;
+  // The server matched the date in UTC; re-check in the viewer's time zone.
+  let today = $state(untrack(() => data.holiday.today));
+  onMount(() => (today = holidayOn(new Date())));
+  let holiday = $derived(
+    activeHoliday({
+      today,
+      // Until preferences load, follow the cookie the server rendered with.
+      enabled: $ready
+        ? $preferences.appSettings.holidayThemes !== false
+        : data.holiday.enabled,
+      preview: parseHolidayPreview(page.url.searchParams.get('holiday'))
+    })
+  );
+  provideHoliday(() => holiday);
   $effect(() => {
     const appearance = $preferences.appSettings;
-    document.documentElement.dataset.appReady = String($ready);
-    document.documentElement.dataset.reducedMotion = String(
-      appearance.reduceMotion === true
-    );
+    const root = document.documentElement;
+    root.dataset.appReady = String($ready);
+    root.dataset.reducedMotion = String(appearance.reduceMotion === true);
+    root.dataset.holiday = holiday?.id ?? '';
     const accents: Record<string, string> = {
-      default: '#f2f2f2',
       green: '#95ff50',
       violet: '#c5a0ff',
       red: '#ff6371'
     };
-    document.documentElement.style.setProperty(
-      '--ym-accent',
-      accents[String(appearance.theme)] || accents.default
-    );
+    // A chosen theme wins; the default leaves the accent to the stylesheet,
+    // which a holiday theme overrides.
+    const accent = accents[String(appearance.theme)];
+    for (const [name, value] of [
+      ['--ym-accent', accent],
+      ['--ym-accent-text', '#000'],
+      ['--ym-accent-hover', '#fff']
+    ])
+      if (accent) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+  });
+  // Mirror the holiday choice into a cookie so the server renders it too.
+  $effect(() => {
+    if (!$ready) return;
+    const off = $preferences.appSettings.holidayThemes === false;
+    if (off === document.cookie.split('; ').includes(HOLIDAY_COOKIE + '=off'))
+      return;
+    document.cookie =
+      `${HOLIDAY_COOKIE}=${off ? 'off; max-age=31536000' : '; max-age=0'}` +
+      `; path=/; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`;
   });
   let scrollPosition = $state(0);
   onMount(() => app.init());

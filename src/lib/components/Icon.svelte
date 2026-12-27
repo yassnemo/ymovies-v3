@@ -1,6 +1,10 @@
 <script lang="ts">
   let { name, size = 20 }: { name: string; size?: number } = $props();
   const paths: Record<string, string> = {
+    mix: 'M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6',
+    shuffle:
+      'M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3.5-2 4.8-3.6M14 9c1-1.5 2.5-3 4-3h3m-3-3 3 3-3 3',
+    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
     calendar: 'M4 5h16v16H4ZM8 3v4M16 3v4M4 10h16',
     globe:
       'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z',
@@ -25,7 +29,9 @@
     logout: 'M9 3H3v18h6M9 12h12m-4-4 4 4-4 4',
     pause: 'M8 4v16M16 4v16',
     info: 'M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
-    clock: 'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'
+    clock: 'M12 6v6l4 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
+    messages:
+      'M15 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11l3.5-3.5H9M11 9h8a2 2 0 0 1 2 2v10l-3.5-3.5H11a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2Z'
   };
 </script>
 

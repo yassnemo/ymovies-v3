@@ -4,6 +4,7 @@
   import { mediaKey, mediaTitle, mediaType } from '#lib/types/media.ts';
   import MediaRow from '#lib/components/MediaRow.svelte';
   import MediaCard from '#lib/components/MediaCard.svelte';
+  import StoryFinder from '#lib/components/StoryFinder.svelte';
   import Icon from '#lib/components/Icon.svelte';
   const app = useApp();
   const { preferences, ready, session } = app;
@@ -45,7 +46,7 @@
           ? watching
           : tab === 'history'
             ? $preferences.watchHistory
-            : collection?.items || []
+            : collection?.items.toReversed() || []
   );
   let filtered = $derived.by(() => {
     const values = items.filter(
@@ -67,18 +68,22 @@
       items: [],
       createdAt: new Date().toISOString()
     };
-    await app.update({ collections: [...$preferences.collections, value] });
+    await app.update(({ collections }) => ({
+      collections: [...collections, value]
+    }));
     name = '';
     selectedCollection = value.id;
   }
   async function rename(event: SubmitEvent) {
     event.preventDefault();
-    if (!editedName.trim()) return;
-    await app.update({
-      collections: $preferences.collections.map((value) =>
-        value.id === editing ? { ...value, name: editedName.trim() } : value
+    const name = editedName.trim();
+    const id = editing;
+    if (!name) return;
+    await app.update(({ collections }) => ({
+      collections: collections.map((value) =>
+        value.id === id ? { ...value, name } : value
       )
-    });
+    }));
     editing = '';
   }
   async function remove(id: string) {
@@ -88,23 +93,24 @@
       )
     )
       return;
-    await app.update({
-      collections: $preferences.collections.filter((value) => value.id !== id)
-    });
+    await app.update(({ collections }) => ({
+      collections: collections.filter((value) => value.id !== id)
+    }));
     if (selectedCollection === id) selectedCollection = '';
   }
   function removeItem(key: string) {
-    if (!collection) return;
-    void app.update({
-      collections: $preferences.collections.map((value) =>
-        value.id === collection.id
+    const id = collection?.id;
+    if (!id) return;
+    void app.update(({ collections }) => ({
+      collections: collections.map((value) =>
+        value.id === id
           ? {
               ...value,
               items: value.items.filter((item) => mediaKey(item) !== key)
             }
           : value
       )
-    });
+    }));
   }
 </script>
 
@@ -144,6 +150,7 @@
         >
       </div>
     </div>
+    {#if $preferences.watchlist.length}<StoryFinder mode="watchlist" />{/if}
     <MediaRow
       title="Continue watching"
       items={watching}
@@ -172,6 +179,10 @@
         </div>
       </div>{/if}
   {:else}
+    {#if tab === 'watchlist' && $preferences.watchlist.length}<StoryFinder
+        mode="watchlist"
+        expanded
+      />{/if}
     {#if tab === 'collections'}<section class="panel">
         <h2>Your collections</h2>
         <p>Keep your favorites together, your way.</p>
